@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XEQ Simulator & Guide</title>
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Roboto untuk kemiripan UI Android -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
+        
+        /* --- GLOBAL BLOGGER FRIENDLY STYLES --- */
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: transparent; /* Transparan agar ikut warna blog */
+            color: #333; /* Default text dark untuk light mode blog */
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Container utama agar rapi di tengah postingan */
+        .blogger-container {
+            max-width: 600px;
+            margin: 20px auto;
+            padding: 10px;
+        }
+
+        /* --- XEQ UI REPLICA (HARDCODED DARK THEME) --- */
+        .xeq-app {
+            background-color: #212121;
+            color: #fff;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+            font-family: 'Roboto', sans-serif;
+            position: relative;
+            user-select: none;
+        }
+
+        /* Header */
+        .xeq-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background-color: #212121;
+        }
+
+        /* Toggle Switch Custom */
+        .toggle-ui {
+            width: 44px;
+            height: 24px;
+            background-color: #3b82f6; /* Blue */
+            border-radius: 99px;
+            position: relative;
+            cursor: pointer;
+        }
+        .toggle-ui::after {
+            content: '';
+            position: absolute;
+            right: 2px;
+            top: 2px;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+
+        /* EQ Graph Area */
+        .eq-area {
+            background-color: #2a2a2a; /* Slightly lighter bg for graph */
+            margin: 0 15px;
+            border-radius: 12px;
+            border: 1px solid #333;
+            padding: 10px 5px 30px 5px; /* Bottom padding space for labels */
+            height: 340px;
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            align-items: center;
+            justify-items: center;
+        }
+
+        /* Custom Slider Logic */
+        .slider-col {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Garis Vertikal (Track) */
+        .track-line {
+            position: absolute;
+            left: 50%;
+            top: 25px;
+            bottom: 25px;
+            width: 2px;
+            background-color: #404040; /* Inactive track color */
+            transform: translateX(-50%);
+            z-index: 1;
+        }
+        /* Garis Aktif (Blue) */
+        .active-track {
+            position: absolute;
+            left: 50%;
+            bottom: 25px; /* Base */
+            width: 2px;
+            background-color: #3b82f6;
+            transform: translateX(-50%);
+            z-index: 2;
+            height: 50%; /* Dynamic via JS */
+            transition: height 0.1s;
+        }
+
+        /* Kotak Putih Bergaris (The Thumb) */
+        .thumb-box {
+            position: absolute;
+            left: 50%;
+            transform: translate(-50%, 50%); /* Center on bottom point */
+            bottom: 50%; /* Dynamic via JS */
+            width: 24px;
+            height: 36px;
+            background: linear-gradient(to bottom, #f0f0f0, #d0d0d0);
+            border-radius: 3px;
+            z-index: 10;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+            /* Motif Garis-garis */
+            background-image: repeating-linear-gradient(
+                180deg,
+                transparent,
+                transparent 5px,
+                #999 5px,
+                #999 6px
+            );
+            cursor: grab;
+        }
+        .thumb-box:active { cursor: grabbing; }
+
+        /* Input Range Invisible (Overlay) */
+        .range-overlay {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%) rotate(-90deg);
+            width: 280px; /* Taller than container to cover full vertical area */
+            height: 40px;
+            opacity: 0;
+            cursor: pointer;
+            z-index: 20;
+        }
+
+        /* Labels */
+        .freq-text {
+            position: absolute;
+            top: 5px;
+            width: 100%;
+            text-align: center;
+            font-size: 10px;
+            color: #aaa;
+        }
+        .val-text {
+            position: absolute;
+            bottom: 5px;
+            width: 100%;
+            text-align: center;
+            font-size: 10px;
+            color: #888;
+        }
+
+        /* Controls Area */
+        .control-row {
+            margin: 12px 15px;
+            background-color: #2c2c2c;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            padding: 0;
+            overflow: hidden;
+            border: 1px solid #333;
+        }
+
+        /* Preset Bar specific */
+        .preset-bar {
+            padding: 12px 15px;
+            justify-content: space-between;
+        }
+        .preset-name { font-size: 16px; color: #eee; }
+        .preset-actions span { margin-left: 15px; font-size: 18px; color: #aaa; cursor: pointer; }
+        .preset-actions span:hover { color: #fff; }
+
+        /* Limiter & MBC Bar */
+        .limiter-bar {
+            display: flex;
+            height: 60px;
+        }
+        .lim-half {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 15px;
+        }
+        .border-r-custom { border-right: 1px solid #444; }
+        .mini-toggle {
+            width: 34px;
+            height: 18px;
+            background-color: #3b82f6;
+            border-radius: 20px;
+            position: relative;
+        }
+        .mini-toggle::after {
+            content: '';
+            position: absolute;
+            right: 2px;
+            top: 2px;
+            width: 14px;
+            height: 14px;
+            background: white;
+            border-radius: 50%;
+        }
+
+        /* Volume Bar */
+        .volume-container {
+            margin: 12px 15px;
+            background-color: #2c2c2c;
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            border: 1px solid #333;
+        }
+        .vol-track {
+            flex: 1;
+            height: 8px;
+            background-color: #444;
+            border-radius: 4px;
+            position: relative;
+        }
+        .vol-fill {
+            width: 60%;
+            height: 100%;
+            background-color: #3b82f6;
+            border-radius: 4px;
+            position: relative;
+        }
+        .vol-thumb {
+            width: 4px;
+            height: 20px;
+            background-color: #3b82f6; /* Blue vertical line as thumb in newer Android UI */
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        /* Bottom Action */
+        .bottom-action {
+            margin-top: 20px;
+            padding-bottom: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+        }
+        .internal-btn {
+            background-color: #3e3e4e; /* Purple-ish grey */
+            color: #fff;
+            padding: 10px 25px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+
+        /* --- GUIDE TEXT STYLES (Light Mode Friendly) --- */
+        .guide-section {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f8f9fa; /* Light grey for contrast against white blog bg */
+            border-left: 5px solid #3b82f6;
+            border-radius: 0 8px 8px 0;
+        }
+        .guide-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #1f2937;
+            margin-bottom: 1rem;
+        }
+        .freq-card {
+            background: white;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 6px;
+            border: 1px solid #e5e7eb;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .freq-card h4 { margin: 0; font-size: 14px; font-weight: bold; color: #3b82f6; }
+        .freq-card p { margin: 4px 0 0 0; font-size: 12px; color: #4b5563; }
+
+        /* Play Button (Overlay) */
+        .play-overlay {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+        }
+        .play-btn {
+            background: rgba(59, 130, 246, 0.9);
+            color: white;
+            border: none;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(59, 130, 246, 0.4);
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .play-btn:hover { background: #2563eb; transform: translateX(-50%) scale(1.05); }
+        .play-btn.active { background: #ef4444; box-shadow: 0 4px 10px rgba(239, 68, 68, 0.4); }
+
+    </style>
+</head>
+<body>
+
+<div class="blogger-container">
+
+    <!-- SIMULATOR APP (Dark UI) -->
+    <div class="xeq-app">
+        
+        <!-- Live Audio Button Overlay -->
+        <div class="play-overlay">
+            <button id="audio-btn" class="play-btn" onclick="toggleAudio()">
+                <span>▶</span> TES SUARA (LIVE)
+            </button>
+        </div>
+
+        <!-- Header -->
+        <div class="xeq-header">
+            <div style="font-size: 24px;">≡</div>
+            <div style="font-size: 20px; font-weight: bold; font-style: italic; letter-spacing: 1px;">xeq</div>
+            <div class="toggle-ui"></div>
+        </div>
+
+        <!-- EQ Graph -->
+        <div class="eq-area" id="eq-container">
+            <!-- 10 Sliders Generated by JS -->
+        </div>
+
+        <!-- Preset Bar -->
+        <div class="control-row preset-bar">
+            <div class="preset-name" id="preset-label">mantap (Custom)</div>
+            <div class="preset-actions">
+                <span>↩</span>
+                <span>💾</span>
+                <span>✎</span>
+            </div>
+        </div>
+
+        <!-- Limiter & MBC -->
+        <div class="control-row limiter-bar">
+            <div class="lim-half border-r-custom">
+                <span class="text-sm text-gray-400 font-medium">Lim</span>
+                <div class="mini-toggle"></div>
+                <span class="text-gray-400">⚙</span>
+            </div>
+            <div class="lim-half">
+                <span class="text-sm text-gray-400 font-medium">Mbc</span>
+                <div class="mini-toggle"></div>
+                <span class="text-gray-400">⚙</span>
+            </div>
+        </div>
+
+        <!-- Volume Bar -->
+        <div class="volume-container">
+            <span class="text-gray-400 text-lg">🔊</span>
+            <div class="vol-track">
+                <div class="vol-fill">
+                    <div class="vol-thumb"></div>
+                </div>
+            </div>
+            <span class="text-xs text-gray-500 font-mono">L|R</span>
+        </div>
+
+        <!-- Footer -->
+        <div class="bottom-action">
+            <div style="width: 40px; height: 40px; border-radius: 50%; border: 2px solid #555; display: flex; align-items: center; justify-content: center; color: #777;">↻</div>
+            <div class="internal-btn">
+                <span>📱</span> Internal
+            </div>
+            <div style="width: 40px; height: 40px; border-radius: 50%; background: transparent; display: flex; align-items: center; justify-content: center; color: #777; font-size: 20px;">↩</div>
+        </div>
+    </div>
+
+    <!-- PRESET BUTTONS (Outside app, user friendly) -->
+    <div class="flex flex-wrap justify-center gap-2 mt-6">
+        <button onclick="applyPreset('flat')" class="px-3 py-1 bg-gray-200 text-gray-700 rounded text-sm hover:bg-gray-300 transition">Normal</button>
+        <button onclick="applyPreset('dialogue')" class="px-3 py-1 bg-gray-200 text-gray-700 rounded text-sm hover:bg-gray-300 transition">Dialog Jelas</button>
+        <button onclick="applyPreset('badass')" class="px-4 py-1 bg-blue-600 text-white font-bold rounded text-sm shadow hover:bg-blue-700 transition">🔥 CINEMA BADAS</button>
+    </div>
+
+    <!-- GUIDE TEXT (Light UI for Blog) -->
+    <div class="guide-section">
+        <h3 class="guide-title">Cara Pakai Settingan Ini</h3>
+        <p class="text-sm text-gray-600 mb-4">Gunakan simulator di atas untuk mendengar efeknya, lalu terapkan angka-angkanya di aplikasi XEQ asli Anda.</p>
+        
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="freq-card">
+                <h4>31Hz - 62Hz (Getaran)</h4>
+                <p>Naikkan (+4.0 dB) untuk efek ledakan yang menggetarkan dada.</p>
+            </div>
+            <div class="freq-card">
+                <h4>1K - 4K (Vokal)</h4>
+                <p>Naikkan sedikit (+1.5 dB) agar suara aktor tidak tertutup musik background.</p>
+            </div>
+            <div class="freq-card">
+                <h4>8K - 16K (Detail)</h4>
+                <p>Naikkan (+5.0 dB) untuk suara pecahan kaca dan desingan peluru yang jernih.</p>
+            </div>
+            <div class="freq-card">
+                <h4>Limiter & MBC</h4>
+                <p>Wajib ON (Biru). Ini mencegah suara pecah saat bass menggelegar.</p>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- LOGIC SCRIPT -->
+<script>
+    // --- 1. CONFIGURATION ---
+    const bands = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+    const labels = ['31', '62', '125', '250', '500', '1K', '2K', '4K', '8K', '16K'];
+    
+    // Default values matching "mantap" screenshot roughly
+    // 5.0, 4.0, 2.6, 1.5, 0.0, 0.5, 1.6, 2.7, 3.5, 5.0
+    let currentGains = [5.0, 4.0, 2.6, 1.5, 0.0, 0.5, 1.6, 2.7, 3.5, 5.0];
+    
+    // Audio Context Vars
+    let audioCtx, masterGain;
+    let filters = [];
+    let isAudioOn = false;
+
+    // --- 2. BUILD UI ---
+    const eqContainer = document.getElementById('eq-container');
+
+    function initUI() {
+        eqContainer.innerHTML = '';
+        bands.forEach((freq, i) => {
+            const col = document.createElement('div');
+            col.className = 'slider-col';
+            col.innerHTML = `
+                <div class="freq-text">${labels[i]}</div>
+                <div class="track-line"></div>
+                <div class="active-track" id="track-${i}"></div>
+                <div class="thumb-box" id="thumb-${i}"></div>
+                <input type="range" class="range-overlay" 
+                       min="-15" max="15" step="0.1" value="${currentGains[i]}" 
+                       oninput="handleInput(${i}, this.value)">
+                <div class="val-text" id="val-${i}">${currentGains[i].toFixed(1)}</div>
+            `;
+            eqContainer.appendChild(col);
+            updateVisual(i, currentGains[i]);
+        });
+    }
+
+    function handleInput(index, val) {
+        val = parseFloat(val);
+        currentGains[index] = val;
+        updateVisual(index, val);
+        updateAudio(index, val);
+        document.getElementById('preset-label').innerText = "Custom Setting";
+    }
+
+    function updateVisual(index, val) {
+        // Map -15 to 15 -> 0% to 100% height relative to center logic
+        // But for absolute positioning from bottom:
+        // -15 = bottom 0% (relative to track area)
+        // 0 = bottom 50%
+        // 15 = bottom 100%
+        
+        // Track height is approx 260px inside the 340px container
+        // Let's use percentage directly for ease.
+        // Range is 30dB (-15 to 15).
+        const percent = ((val + 15) / 30) * 100;
+        
+        const thumb = document.getElementById(`thumb-${index}`);
+        const activeTrack = document.getElementById(`track-${index}`);
+        const valText = document.getElementById(`val-${index}`);
+
+        // Update Thumb Position
+        thumb.style.bottom = `${percent}%`;
+        
+        // Update Active Track (Blue line from bottom to thumb? Or center to thumb?)
+        // Screenshot shows blue line usually from bottom up to thumb OR from center. 
+        // In XEQ screenshot, it looks like a solid blue line going ALL the way up/down?
+        // Actually the screenshot shows blue line from BOTTOM to the THUMB.
+        activeTrack.style.height = `${percent}%`;
+        activeTrack.style.bottom = '25px'; // aligns with track bottom
+
+        // Update Text
+        valText.innerText = val.toFixed(1);
+    }
+
+    // --- 3. AUDIO ENGINE ---
+    function initAudio() {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.4;
+        masterGain.connect(audioCtx.destination);
+
+        // Chain Filters
+        let prev = null;
+        filters = bands.map((f, i) => {
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = i===0?'lowshelf' : i===9?'highshelf' : 'peaking';
+            filter.frequency.value = f;
+            filter.Q.value = 1.4;
+            filter.gain.value = currentGains[i];
+            
+            if (prev) prev.connect(filter);
+            prev = filter;
+            return filter;
+        });
+        filters[filters.length-1].connect(masterGain);
+
+        // Sources: Pink Noise + Low Drone
+        const bufferSize = audioCtx.sampleRate * 2;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        let lastOut = 0;
+        for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            data[i] = (lastOut + (0.02 * white)) / 1.02;
+            lastOut = data[i];
+            data[i] *= 3.5; 
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+        noise.loop = true;
+        noise.connect(filters[0]); // Connect to start of chain
+        noise.start();
+
+        // Low Rumble
+        const osc = audioCtx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.value = 60;
+        const oscGain = audioCtx.createGain();
+        oscGain.gain.value = 0.15;
+        osc.connect(oscGain);
+        oscGain.connect(filters[0]);
+        osc.start();
+    }
+
+    function updateAudio(index, val) {
+        if(audioCtx && filters[index]) {
+            filters[index].gain.setTargetAtTime(val, audioCtx.currentTime, 0.1);
+        }
+    }
+
+    function toggleAudio() {
+        const btn = document.getElementById('audio-btn');
+        if(!isAudioOn) {
+            if(!audioCtx) initAudio();
+            else audioCtx.resume();
+            btn.innerHTML = '<span>⏹</span> STOP AUDIO';
+            btn.classList.add('active');
+            isAudioOn = true;
+        } else {
+            audioCtx.suspend();
+            btn.innerHTML = '<span>▶</span> TES SUARA (LIVE)';
+            btn.classList.remove('active');
+            isAudioOn = false;
+        }
+    }
+
+    // --- 4. PRESETS ---
+    const presets = {
+        'flat': [0,0,0,0,0,0,0,0,0,0],
+        'dialogue': [-3,-1,0,2,4,4,3,2,1,0],
+        'badass': [5.0, 4.0, 2.6, 1.5, 0.0, 0.5, 1.6, 2.7, 3.5, 5.0] // Matching screenshot
+    };
+
+    function applyPreset(name) {
+        currentGains = [...presets[name]];
+        currentGains.forEach((val, i) => {
+            const input = document.querySelectorAll('.range-overlay')[i];
+            input.value = val;
+            updateVisual(i, val);
+            updateAudio(i, val);
+        });
+        document.getElementById('preset-label').innerText = name === 'badass' ? "mantap (Badas)" : name;
+    }
+
+    // Init
+    initUI();
+
+</script>
+
+</body>
+</html>
